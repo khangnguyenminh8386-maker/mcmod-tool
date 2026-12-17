@@ -432,6 +432,37 @@ namespace MCModTool.Tests
             catch (ArgumentException) { idBad = true; }
             Check(idBad, "đổi sang modid không hợp lệ bị chặn");
 
+            // --- Jar kiểu Kynex (tài nguyên trong kynex/assets.bin): đổi ID chỉ sửa fabric.mod.json ---
+            string kxJar = Path.Combine(tempDir, "kynexlike.jar");
+            byte[] kxCls = BuildClassWithStrings("dev/kx/Brand", "kxold", "kxold:icons/material.png", "assets/kxold/icon.png");
+            byte[] kxBin = new byte[] { 1, 2, 3, 4 };
+            using (ZipArchive z = ZipFile.Open(kxJar, ZipArchiveMode.Create))
+            {
+                AddText(z, "fabric.mod.json", "{\"schemaVersion\":1,\"id\":\"kxold\",\"version\":\"1.0\",\"name\":\"Kx\",\"icon\":\"assets/kxold/icon.png\"}");
+                AddEntry(z, "assets/kxold/icon.png", rubyPng);
+                AddText(z, "assets/kxold/lang/en_us.json", "{\"kxold.title\":\"Kx\"}");
+                AddEntry(z, "kynex/assets.bin", kxBin);
+                AddEntry(z, "dev/kx/Brand.class", kxCls);
+            }
+            ModProject pkx = ModProject.Load(kxJar);
+            Check(pkx.KeepsNamespace, "nhận ra jar Kynex (kynex/assets.bin)");
+            ModRenameIdStats kxStats = pkx.RenameModId("simple-voice-chat-737");
+            Check(kxStats.MetadataOnly, "jar Kynex: chỉ đổi metadata");
+            CheckEqual(kxStats.ClassFilesChanged, 0, "jar Kynex: không sửa class");
+            CheckEqual(kxStats.EntriesRenamed, 0, "jar Kynex: không đổi tên thư mục assets");
+            Check(pkx.GetBytes("dev/kx/Brand.class").SequenceEqual(kxCls), "jar Kynex: class giữ nguyên từng byte");
+            Check(pkx.GetBytes("assets/kxold/icon.png") != null && pkx.GetBytes("assets/simple-voice-chat-737/icon.png") == null, "jar Kynex: assets giữ namespace cũ");
+            CheckEqual(pkx.AssetNamespace, "kxold", "jar Kynex: namespace assets vẫn là kxold");
+            string kxOut = Path.Combine(tempDir, "kynexlike-new.jar");
+            pkx.SetModIcon(rubyPng);
+            pkx.Save(kxOut);
+            ModProject pkx2 = ModProject.Load(kxOut);
+            CheckEqual(pkx2.ModId, "simple-voice-chat-737", "jar Kynex: id mới sau khi mở lại");
+            CheckEqual(pkx2.AssetNamespace, "kxold", "jar Kynex: mở lại vẫn nhận namespace kxold");
+            Dictionary<string, object> kxFab = MiniJson.Parse(Encoding.UTF8.GetString(pkx2.GetBytes("fabric.mod.json"))) as Dictionary<string, object>;
+            CheckEqual(kxFab["icon"], "assets/kxold/icon.png", "jar Kynex: icon trong fabric.mod.json giữ đường dẫn cũ");
+            Check(pkx2.GetBytes("kynex/assets.bin").SequenceEqual(kxBin), "jar Kynex: assets.bin giữ nguyên");
+
             Console.WriteLine("Đã kiểm tra xong fixture " + Path.GetFileName(src));
         }
     }

@@ -959,10 +959,14 @@ namespace MCModTool
                         txtModId.Text = suggested;
                     }
                 }
+                string how = project.KeepsNamespace
+                    ? "Đây là jar Kynex: tool CHỈ sửa \"id\" trong fabric.mod.json, giữ nguyên class và thư mục assets "
+                      + "(tài nguyên Kynex nằm trong file đóng gói, đổi namespace sẽ làm game tắt khi khởi động)."
+                    : "Thao tác này sẽ sửa chuỗi modid trong file .class, đổi tên thư mục assets/data và key ngôn ngữ "
+                      + "(tên class/package giữ nguyên). Nếu mod có code tham chiếu ID đặc biệt, mod có thể không chạy.";
                 DialogResult confirm = MessageBox.Show(this,
                     "Bạn đang đổi ID mod từ \"" + project.ModId + "\" sang \"" + newModId + "\".\n\n"
-                    + "Thao tác này sẽ sửa chuỗi modid trong file .class, đổi tên thư mục assets/data và key ngôn ngữ "
-                    + "(tên class/package giữ nguyên). Nếu mod có code tham chiếu ID đặc biệt, mod có thể không chạy.\n\nTiếp tục?",
+                    + how + "\n\nTiếp tục?",
                     "Xác nhận đổi ID mod", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                 if (confirm != DialogResult.Yes) return false;
             }
@@ -1062,7 +1066,7 @@ namespace MCModTool
 
                 bool idChanged = idStats != null;
                 OpenJar(outPath);
-                lblStatus.Text = "Đã lưu: " + outPath + (idChanged ? "   (đã đổi ID — nên test mod trong game)" : "");
+                lblStatus.Text = "Đã lưu: " + outPath + (idChanged ? (idStats.MetadataOnly ? "   (đã đổi ID, chỉ sửa fabric.mod.json)" : "   (đã đổi ID — nên test mod trong game)") : "");
                 try
                 {
                     ProcessStartInfo psi = new ProcessStartInfo();

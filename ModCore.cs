@@ -28,12 +28,16 @@ namespace MCModTool
         public int JsonFilesChanged;
         public int TextFilesChanged;
         public int LangKeysChanged;
+        /// <summary>Jar kiểu Kynex: chỉ sửa "id" trong fabric.mod.json, không đụng class/assets.</summary>
+        public bool MetadataOnly;
     }
 
     public class ModProject
     {
         public string SourcePath;
         public string ModId;
+        /// <summary>Namespace thật của assets (assets/&lt;ns&gt;/...). Bằng ModId, trừ khi chỉ đổi id kiểu Kynex.</summary>
+        public string AssetNamespace;
         public string ModName;
         public string ModVersion;
         public string ModDescription;
@@ -129,7 +133,8 @@ namespace MCModTool
                 if (!string.IsNullOrEmpty(iconPath)) ModIconEntry = iconPath.Replace('\\', '/');
             }
 
-            namespaces.Add(ModId);
+            AssetNamespace = FindAssetNamespace();
+            namespaces.Add(AssetNamespace);
             foreach (string name in entries.Keys)
             {
                 if (name.EndsWith("/")) continue;
@@ -370,7 +375,7 @@ namespace MCModTool
         private void WalkModel(string id, List<Dictionary<string, TexVal>> chain, HashSet<string> seen)
         {
             string ns, path;
-            SplitId(id, ModId, out ns, out path);
+            SplitId(id, AssetNamespace, out ns, out path);
             string entry = "assets/" + ns + "/models/" + path + ".json";
             if (!entries.ContainsKey(entry)) return;
             if (!seen.Add(entry)) return;
@@ -449,7 +454,7 @@ namespace MCModTool
 
             if (changed == 0)
             {
-                string langPath = "assets/" + ModId + "/lang/en_us.json";
+                string langPath = "assets/" + AssetNamespace + "/lang/en_us.json";
                 Dictionary<string, string> map;
                 if (!langs.TryGetValue(langPath, out map))
                 {
@@ -552,7 +557,7 @@ namespace MCModTool
 
             if (iconPaths.Count == 0)
             {
-                string defaultPath = "assets/" + ModId + "/icon.png";
+                string defaultPath = "assets/" + AssetNamespace + "/icon.png";
                 iconPaths.Add(defaultPath);
                 string text = GetText("fabric.mod.json");
                 text = MiniJson.SetTopLevelString(text, "icon", defaultPath);
@@ -635,6 +640,20 @@ namespace MCModTool
             string oldId = ModId;
             ModRenameIdStats stats = new ModRenameIdStats();
             if (newId == oldId) return stats;
+
+            // Jar kiểu Kynex: ảnh/font/shader nằm trong file đóng gói (kynex/assets.bin) dưới namespace cũ và một phần
+            // chuỗi trong class đã bị mã hoá, nên tool không đổi theo được. Đổi namespace ở đây làm mod không tìm thấy
+            // tài nguyên của chính nó (game tắt khi khởi động). Mod tự tìm container của nó, nên chỉ cần sửa "id".
+            if (KeepsNamespace)
+            {
+                FlushDirtyLangs();
+                string fabText = GetText("fabric.mod.json");
+                entries["fabric.mod.json"] = Utf8NoBom.GetBytes(MiniJson.ReplaceTopLevelString(fabText, "id", newId));
+                stats.MetadataOnly = true;
+                ModId = newId;
+                RebuildStateFromEntries();
+                return stats;
+            }
 
             string assetsOld = "assets/" + oldId + "/";
             string assetsNew = "assets/" + newId + "/";
@@ -749,8 +768,43 @@ namespace MCModTool
             }
 
             ModId = newId;
+            AssetNamespace = newId;
             RebuildStateFromEntries();
             return stats;
+        }
+
+        /// <summary>
+        /// Namespace assets thật: ModId, hoặc với jar giữ namespace (Kynex đã đổi id) thì namespace của icon trong
+        /// fabric.mod.json / thư mục assets/&lt;ns&gt;/ có sẵn.
+        /// </summary>
+        private string FindAssetNamespace()
+        {
+            if (!KeepsNamespace) return ModId;
+            string own = "assets/" + ModId + "/";
+            foreach (string name in entries.Keys)
+                if (name.StartsWith(own, StringComparison.Ordinal)) return ModId;
+            string icon = ModIconEntry ?? "";
+            if (icon.StartsWith("assets/", StringComparison.Ordinal))
+            {
+                int slash = icon.IndexOf('/', "assets/".Length);
+                if (slash > "assets/".Length) return icon.Substring("assets/".Length, slash - "assets/".Length);
+            }
+            foreach (string name in entries.Keys)
+            {
+                if (!name.StartsWith("assets/", StringComparison.Ordinal) || name.StartsWith("assets/minecraft/", StringComparison.Ordinal)) continue;
+                int slash = name.IndexOf('/', "assets/".Length);
+                if (slash > "assets/".Length) return name.Substring("assets/".Length, slash - "assets/".Length);
+            }
+            return ModId;
+        }
+
+        /// <summary>
+        /// Jar giữ nguyên namespace khi đổi id: Kynex (tài nguyên đóng gói trong kynex/assets.bin). Với các jar này
+        /// RenameModId chỉ sửa "id" trong fabric.mod.json.
+        /// </summary>
+        public bool KeepsNamespace
+        {
+            get { return entries.ContainsKey("kynex/assets.bin"); }
         }
 
         private void RebuildStateFromEntries()

@@ -79,7 +79,7 @@ namespace MCModTool
 
             lv = new ListView();
             lv.Location = new Point(12, 48);
-            lv.Size = new Size(610, 444);
+            lv.Size = new Size(610, 416);
             lv.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             lv.View = View.Details;
             lv.FullRowSelect = true;
@@ -138,7 +138,7 @@ namespace MCModTool
             lblStatus = new Label();
             lblStatus.AutoSize = false;
             lblStatus.Location = new Point(12, 514);
-            lblStatus.Size = new Size(420, 20);
+            lblStatus.Size = new Size(630, 20);
             lblStatus.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             lblStatus.AutoEllipsis = true;
             lblStatus.Text = "Nhập tên mod (tiếng Anh) rồi bấm Tìm.";
@@ -163,9 +163,9 @@ namespace MCModTool
 
             chkChangeId = new CheckBox();
             chkChangeId.Text = "Đổi luôn ID mod (slug + đuôi riêng)";
-            chkChangeId.Location = new Point(398, 512);
-            chkChangeId.Size = new Size(250, 24);
-            chkChangeId.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            chkChangeId.Location = new Point(12, 474);
+            chkChangeId.AutoSize = true;
+            chkChangeId.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             chkChangeId.Checked = true;
             Controls.Add(chkChangeId);
 
