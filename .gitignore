@@ -1,0 +1,12 @@
+# Build output
+*.exe
+*.pdb
+dist*/
+bin/
+obj/
+
+# Runtime / test leftovers
+*.log
+*.bak
+*.tmp
+test-out.txt
