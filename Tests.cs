@@ -378,7 +378,10 @@ namespace MCModTool.Tests
                 AddText(z, "assets/idold/models/item/ruby.json", "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"idold:item/ruby\"}}");
                 AddEntry(z, "assets/idold/textures/item/ruby.png", rubyPng);
                 AddText(z, "data/idold/recipe/ruby.json", "{\"type\":\"minecraft:crafting_shapeless\",\"result\":{\"id\":\"idold:ruby\"}}");
-                AddEntry(z, "idoldpkg.class", BuildClassWithStrings("net/idold/Main", "idold", "idold:ruby", "assets/idold/icon.png", "data/idold/x.json"));
+                AddEntry(z, "idoldpkg.class", BuildClassWithStrings("net/idold/Main", "idold", "idold:ruby", "assets/idold/icon.png", "data/idold/x.json",
+                    "key.idold.open", "com.idold.client.Helper"));
+                AddText(z, "assets/idold/shaders/core/fill.fsh", "#version 150\n#moj_import <idold:effect/noise.glsl>\n#moj_import <minecraft:fog.glsl>\nvoid main() {}\n");
+                AddText(z, "assets/idold/shaders/include/effect/noise.glsl", "float noise(vec2 p) { return 0.0; }\n");
             }
             ModProject pid = ModProject.Load(idJar);
             CheckEqual(pid.ModId, "idold", "modid ban đầu");
@@ -388,7 +391,11 @@ namespace MCModTool.Tests
             ModRenameIdStats idStats = pid.RenameModId("newmod");
             CheckEqual(pid.ModId, "newmod", "modid sau khi đổi");
             CheckEqual(idStats.ClassFilesChanged, 1, "số file class bị sửa chuỗi");
-            CheckEqual(idStats.ClassStringsChanged, 4, "số chuỗi modid trong class được đổi");
+            CheckEqual(idStats.ClassStringsChanged, 5, "số chuỗi modid trong class được đổi (cả key ngôn ngữ)");
+            string idShader = Encoding.UTF8.GetString(pid.GetBytes("assets/newmod/shaders/core/fill.fsh"));
+            Check(idShader.Contains("#moj_import <newmod:effect/noise.glsl>") && !idShader.Contains("idold:"), "import shader đổi namespace (lỗi màn hình đen)");
+            Check(idShader.Contains("#moj_import <minecraft:fog.glsl>"), "import shader minecraft giữ nguyên");
+            CheckEqual(idStats.TextFilesChanged, 1, "số file text (shader) được đổi");
             Check(pid.GetBytes("assets/idold/icon.png") == null && pid.GetBytes("assets/newmod/icon.png") != null, "đổi tên thư mục assets");
             Check(pid.GetBytes("data/idold/recipe/ruby.json") == null && pid.GetBytes("data/newmod/recipe/ruby.json") != null, "đổi tên thư mục data");
             Dictionary<string, object> idFab = MiniJson.Parse(Encoding.UTF8.GetString(pid.GetBytes("fabric.mod.json"))) as Dictionary<string, object>;
@@ -406,6 +413,12 @@ namespace MCModTool.Tests
             Check(ContainsAscii(idCls, "net/idold/Main"), "tên class/package không bị đổi");
             Check(ContainsAscii(idCls, "assets/newmod/icon.png") && ContainsAscii(idCls, "data/newmod/x.json"), "chuỗi đường dẫn resource trong class đổi");
             Check(!ContainsAscii(idCls, "idold:ruby"), "resource location cũ trong class đã đổi");
+            Check(ContainsAscii(idCls, "key.newmod.open"), "key ngôn ngữ trong class đổi theo file lang");
+            Check(ContainsAscii(idCls, "com.idold.client.Helper"), "tên class dạng chuỗi không bị đổi");
+
+            string uid = ModProject.UniqueModIdFrom("fancymenu");
+            Check(ModProject.IsValidModId(uid) && uid.StartsWith("fancymenu-") && uid != "fancymenu", "ID an toàn có đuôi riêng: " + uid);
+            Check(ModProject.IsValidModId(ModProject.UniqueModIdFrom("123-Bad Name!")), "ID an toàn từ slug lạ vẫn hợp lệ");
 
             string idOut = Path.Combine(tempDir, "idnew.jar");
             pid.Save(idOut);

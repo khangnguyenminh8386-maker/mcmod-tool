@@ -162,9 +162,9 @@ namespace MCModTool
             Controls.Add(btnClose);
 
             chkChangeId = new CheckBox();
-            chkChangeId.Text = "Đổi luôn ID mod theo slug";
-            chkChangeId.Location = new Point(438, 512);
-            chkChangeId.Size = new Size(210, 24);
+            chkChangeId.Text = "Đổi luôn ID mod (slug + đuôi riêng)";
+            chkChangeId.Location = new Point(398, 512);
+            chkChangeId.Size = new Size(250, 24);
             chkChangeId.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             chkChangeId.Checked = true;
             Controls.Add(chkChangeId);

@@ -708,7 +708,9 @@ namespace MCModTool
                 bool idTaken = false;
                 if (picker.ChangeId && !string.IsNullOrEmpty(info.Slug))
                 {
-                    string slugId = info.Slug.Trim().ToLowerInvariant();
+                    // Khong dung nguyen slug: khach cai them mod that thi Fabric bao trung ID va hai mod de assets
+                    // cua nhau (shader, texture...). Them duoi ngau nhien: "fancymenu" -> "fancymenu-k7q".
+                    string slugId = ModProject.UniqueModIdFrom(info.Slug);
                     if (ModProject.IsValidModId(slugId) && NormalizeKey(slugId) != NormalizeKey(project.ModId))
                     {
                         txtModId.Text = slugId;
@@ -723,7 +725,7 @@ namespace MCModTool
                 }
                 lblModrinthStatus.Text = "Đã lấy: " + info.Title + (info.IconPng != null ? " + icon" : " (không có icon)")
                     + (!string.IsNullOrEmpty(info.Description) ? " + mô tả" : "")
-                    + (idTaken ? " + ID " + info.Slug : "");
+                    + (idTaken ? " + ID " + txtModId.Text : "");
                 UpdateStatus();
             }
         }
@@ -939,6 +941,24 @@ namespace MCModTool
             }
             if (modIdChanged)
             {
+                bool? taken = ModrinthClient.IdTakenOnModrinth(newModId, 5000);
+                if (taken == true)
+                {
+                    string suggested = ModProject.UniqueModIdFrom(newModId);
+                    DialogResult clash = MessageBox.Show(this,
+                        "ID \"" + newModId + "\" đang là ID của một mod thật trên Modrinth.\n\n"
+                        + "Nếu khách cài thêm mod đó, game sẽ không mở được (Fabric báo trùng ID) hoặc hai mod "
+                        + "đè assets của nhau (màn hình đen, mất shader/texture).\n\n"
+                        + "Yes: dùng ID an toàn \"" + suggested + "\" (khuyên dùng)\n"
+                        + "No: vẫn giữ \"" + newModId + "\"\nCancel: không lưu",
+                        "ID trùng mod khác", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+                    if (clash == DialogResult.Cancel) return false;
+                    if (clash == DialogResult.Yes)
+                    {
+                        newModId = suggested;
+                        txtModId.Text = suggested;
+                    }
+                }
                 DialogResult confirm = MessageBox.Show(this,
                     "Bạn đang đổi ID mod từ \"" + project.ModId + "\" sang \"" + newModId + "\".\n\n"
                     + "Thao tác này sẽ sửa chuỗi modid trong file .class, đổi tên thư mục assets/data và key ngôn ngữ "

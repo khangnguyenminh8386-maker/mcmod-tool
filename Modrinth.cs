@@ -380,6 +380,21 @@ namespace MCModTool
             }
         }
 
+        /// <summary>
+        /// True khi Modrinth co mod dung slug/ID nay (mod that, khach co the cai cung luc -> trung ID).
+        /// False khi khong co. Null khi khong hoi duoc (mat mang, het gio).
+        /// </summary>
+        public static bool? IdTakenOnModrinth(string id, int timeoutMs)
+        {
+            try
+            {
+                Task<string> t = Task.Run(() => TryGetStringAsync("https://api.modrinth.com/v2/project/" + Uri.EscapeDataString(id)));
+                if (!t.Wait(timeoutMs)) return null;
+                return t.Result != null;
+            }
+            catch (Exception) { return null; }
+        }
+
         private static async Task<string> TryGetStringAsync(string url)
         {
             try

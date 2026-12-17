@@ -26,6 +26,7 @@ namespace MCModTool
         public int ClassFilesChanged;
         public int ClassStringsChanged;
         public int JsonFilesChanged;
+        public int TextFilesChanged;
         public int LangKeysChanged;
     }
 
@@ -686,13 +687,25 @@ namespace MCModTool
             entries["fabric.mod.json"] = Utf8NoBom.GetBytes(fab);
 
             // 3) JSON trong assets/ + data/: lang key va tham chieu namespace
+            //    + file text khac (shader .fsh/.vsh/.glsl "#moj_import <id:...>", .mcmeta, .properties...)
             List<string> snapshot = new List<string>(entries.Keys);
             foreach (string name in snapshot)
             {
                 if (name.EndsWith("/")) continue;
-                if (!name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) continue;
                 bool inAssetsOrData = name.StartsWith("assets/", StringComparison.Ordinal) || name.StartsWith("data/", StringComparison.Ordinal);
                 if (!inAssetsOrData) continue;
+                if (IsNamespaceTextFile(name))
+                {
+                    string text0 = GetText(name);
+                    string text1 = text0.Replace(oldId + ":", newId + ":").Replace(assetsOld, assetsNew).Replace(dataOld, dataNew);
+                    if (text1 != text0)
+                    {
+                        entries[name] = Utf8NoBom.GetBytes(text1);
+                        stats.TextFilesChanged++;
+                    }
+                    continue;
+                }
+                if (!name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) continue;
                 string ns, code;
                 if (TryParseLangPath(name, out ns, out code))
                 {
@@ -758,6 +771,56 @@ namespace MCModTool
             }
         }
 
+        /// <summary>File text (khong phai JSON) co the chua namespace: shader, mcmeta, properties, function...</summary>
+        private static readonly string[] NamespaceTextExtensions = {
+            ".fsh", ".vsh", ".glsl", ".vert", ".frag", ".mcmeta", ".properties", ".mcfunction", ".json5", ".jem", ".jpm"
+        };
+
+        private static bool IsNamespaceTextFile(string name)
+        {
+            foreach (string ext in NamespaceTextExtensions)
+                if (name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        /// <summary>Tien to cua key ngon ngu: chuoi class bat dau bang cac tien to nay duoc doi giong key trong lang.</summary>
+        private static readonly string[] LangKeyPrefixes = {
+            "key.", "item.", "block.", "entity.", "itemGroup.", "itemgroup.", "category.", "effect.", "enchantment.",
+            "subtitles.", "gui.", "config.", "text.", "message.", "modmenu.", "death.", "advancements.", "container.",
+            "tooltip.", "command.", "stat.", "biome.", "painting.", "tag.", "screen.", "option.", "options.", "title."
+        };
+
+        private static bool LooksLikeLangKey(string s)
+        {
+            if (s.IndexOf('/') >= 0 || s.IndexOf(' ') >= 0 || s.IndexOf(':') >= 0) return false;
+            foreach (string p in LangKeyPrefixes)
+                if (s.StartsWith(p, StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// ID de khong trung mod that: "fancymenu" -> "fancymenu-k7q". Neu khach cai them mod that, Fabric bao
+        /// "trung mod id" va hai mod de len assets cua nhau; them hau to ngau nhien tranh ca hai loi.
+        /// </summary>
+        public static string UniqueModIdFrom(string baseId)
+        {
+            string b = (baseId ?? "").Trim().ToLowerInvariant();
+            StringBuilder clean = new StringBuilder();
+            foreach (char c in b)
+                if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-') clean.Append(c);
+            b = clean.ToString().TrimEnd('-', '_');
+            while (b.Length > 0 && !(b[0] >= 'a' && b[0] <= 'z')) b = b.Substring(1);
+            if (b.Length == 0) b = "mod";
+            if (b.Length > 58) b = b.Substring(0, 58);
+            const string chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+            byte[] rnd = new byte[3];
+            using (RandomNumberGenerator rng = RandomNumberGenerator.Create()) rng.GetBytes(rnd);
+            StringBuilder sfx = new StringBuilder();
+            foreach (byte x in rnd) sfx.Append(chars[x % chars.Length]);
+            string id = b + "-" + sfx;
+            return IsValidModId(id) ? id : "mod-" + sfx;
+        }
+
         private static string TransformLangKey(string key, string oldId, string newId)
         {
             if (string.IsNullOrEmpty(key)) return key;
@@ -779,6 +842,9 @@ namespace MCModTool
             r = r.Replace("assets/" + oldId + "/", "assets/" + newId + "/");
             r = r.Replace("data/" + oldId + "/", "data/" + newId + "/");
             r = r.Replace(oldId + ":", newId + ":");
+            // Key ngon ngu trong code ("key.<id>.", "item.<id>.x"): doi giong file lang, neu khong ten phim/item
+            // trong game se hien key tho. Chi doi khi chuoi trong giong key (khong phai ten class/package).
+            if (LooksLikeLangKey(r)) r = TransformLangKey(r, oldId, newId);
             return r;
         }
 

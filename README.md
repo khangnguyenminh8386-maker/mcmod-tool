@@ -12,7 +12,7 @@ Công cụ Windows dạng **1 file `MCModTool.exe`**, không cần cài đặt t
    - Sửa **tên hiển thị** trong ô “Tên hiển thị mới”.
    - Bấm **“Chọn ảnh icon (PNG)…”** hoặc kéo ảnh `.png` thả vào khung ảnh bên phải.
 4. Icon, tên, mô tả và ID của **bản thân mod** (không phải item):
-   - Bấm **“Lấy tên + icon từ Modrinth…”** — hộp thoại mở sẵn **danh sách mod Fabric phổ biến** (Sodium, Lithium, Iris…) kèm ô tìm kiếm; chọn mod bất kỳ rồi bấm “Dùng tên + icon này”. Tool điền luôn **tên mod, icon mod, mô tả mod**; nếu tích “Đổi luôn ID mod theo slug” thì điền thêm **ID mod (modid)**.
+   - Bấm **“Lấy tên + icon từ Modrinth…”** — hộp thoại mở sẵn **danh sách mod Fabric phổ biến** (Sodium, Lithium, Iris…) kèm ô tìm kiếm; chọn mod bất kỳ rồi bấm “Dùng tên + icon này”. Tool điền luôn **tên mod, icon mod, mô tả mod**; nếu tích “Đổi luôn ID mod (slug + đuôi riêng)” thì điền thêm **ID mod (modid)** dạng `slug-xxx` (vd. `fancymenu-k7q`), không bao giờ trùng ID của mod thật.
    - Mod hiện tại được tự nhận diện và đưa lên đầu danh sách.
    - Hoặc tự sửa các ô “Tên mod hiển thị”, “Mô tả mod”, “ID mod (modid)” và bấm **“Đổi icon mod (PNG)…”**.
 5. Bấm **“Lưu mod (.jar)…”**, chọn nơi lưu (mặc định ra `<tên gốc>_edited.jar`).
@@ -27,7 +27,7 @@ Công cụ Windows dạng **1 file `MCModTool.exe`**, không cần cài đặt t
 | Đổi icon mod trong danh sách mod | Thay file PNG mà `fabric.mod.json` trỏ tới qua trường `"icon"`; nếu chưa có thì thêm `"icon": "assets/<modid>/icon.png"` |
 | Chọn tên + icon mod từ Modrinth | Hộp thoại có danh sách mod Fabric phổ biến (theo lượt tải) + tìm kiếm tự do; icon được chuẩn hoá thành PNG 128×128 |
 | Đổi mô tả mod | Sửa trường `"description"` trong `fabric.mod.json` |
-| Đổi ID mod (modid) | Sửa `fabric.mod.json`, đổi tên `assets/<id>` + `data/<id>`, đổi key lang, tham chiếu namespace trong JSON và chuỗi modid trong `.class` (giữ nguyên tên class/package) |
+| Đổi ID mod (modid) | Sửa `fabric.mod.json`, đổi tên `assets/<id>` + `data/<id>`, đổi key lang, tham chiếu namespace trong JSON, **shader** (`.fsh/.vsh/.glsl`: `#moj_import <id:...>`), `.mcmeta`/`.properties`, chuỗi modid và key ngôn ngữ trong `.class` (giữ nguyên tên class/package) |
 | An toàn | Mọi file `.class` được băm SHA-256 trước/sau và kiểm tra lại — không bao giờ bị sửa |
 | Ghi đè file gốc | Tự tạo bản sao lưu `<tên>.jar.bak` |
 
@@ -35,6 +35,7 @@ Công cụ Windows dạng **1 file `MCModTool.exe`**, không cần cài đặt t
 
 - **Không đổi ID đăng ký của từng item/block** (`modid:item_id`); chỉ đổi được **modid** ở cấp mod.
 - Đổi modid **có sửa chuỗi trong file `.class`** (không đổi tên class/package). Nên test mod trong game sau khi đổi ID.
+- **Không dùng nguyên ID của mod thật** (vd. `fancymenu`): nếu khách cài thêm mod đó, Fabric báo trùng ID và không mở game, hoặc hai mod đè assets (shader, texture) của nhau, gây màn hình đen. Tool tự thêm đuôi riêng khi lấy ID từ Modrinth, và khi lưu sẽ hỏi Modrinth: nếu ID đang thuộc một mod thật thì đề nghị ID an toàn.
 - Không đổi được tên/icon của item dùng renderer/model đặc biệt mà không có texture PNG thường (tool sẽ báo “Không tìm thấy texture”).
 - **Mod không có item/block nào** (mod tối ưu hoá, thư viện…): danh sách sẽ trống, nhưng vẫn đổi được tên/icon/mô tả/ID mod như bình thường.
 - Modrinth chỉ có tên, icon, mô tả ở cấp **mod**, không có tên/icon từng item — nên nút Modrinth chỉ điền tên/icon/mô tả mod.
@@ -53,7 +54,7 @@ Công cụ Windows dạng **1 file `MCModTool.exe`**, không cần cài đặt t
 Chạy `build.bat` (dùng `csc.exe` của .NET Framework 4.x):
 
 - `MCModTool.exe` — bản GUI.
-- `ModCoreTests.exe` — bộ test (85 kiểm tra: đổi tên, đổi icon, đổi mô tả, đổi modid, giữ nguyên class khi không đổi ID, đọc lại file đã lưu, v.v.).
+- `ModCoreTests.exe` — bộ test (92 kiểm tra: đổi tên, đổi icon, đổi mô tả, đổi modid, giữ nguyên class khi không đổi ID, đọc lại file đã lưu, v.v.).
 
 Source:
 
